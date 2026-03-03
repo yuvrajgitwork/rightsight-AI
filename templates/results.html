@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Results — Scan #{{ scan.id }} — RightSight AI{% endblock %}
+
+{% block content %}
+<section class="results-header">
+    <div class="results-title-row">
+        <h1>Scan #{{ scan.id }} — Results</h1>
+        <div class="results-actions">
+            <a href="/scan/{{ scan.id }}/report" class="btn btn-primary" target="_blank">📄 Full Report</a>
+            <a href="/scan/{{ scan.id }}/report/json" class="btn btn-outline">📥 JSON</a>
+            {% if matches|selectattr('infringement_likelihood', 'in', ['high', 'medium'])|list %}
+            <a href="/scan/{{ scan.id }}/dmca" class="btn btn-danger">⚖️ DMCA Drafts</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+{% if source_video %}
+<div class="source-card">
+    <h3>📹 Your Original Video</h3>
+    <div class="source-details">
+        <a href="{{ source_video.url }}" target="_blank" class="source-title">{{ source_video.title }}</a>
+        <div class="source-meta">
+            Channel: <strong>{{ source_video.channel_name or 'Unknown' }}</strong> · 
+            Uploaded: {{ source_video.upload_date or '?' }} · 
+            Views: {{ source_video.view_count|format_number if source_video.view_count else '?' }} · 
+            Duration: {{ source_video.duration_sec|format_timestamp if source_video.duration_sec else '?' }}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="summary-cards">
+    <div class="summary-card">
+        <div class="card-value">{{ scan.candidate_count or 0 }}</div>
+        <div class="card-label">Candidates Scanned</div>
+    </div>
+    <div class="summary-card">
+        <div class="card-value highlight">{{ matches|length }}</div>
+        <div class="card-label">Matches Found</div>
+    </div>
+    <div class="summary-card">
+        <div class="card-value text-red">
+            {{ matches|selectattr('infringement_likelihood', 'equalto', 'high')|list|length }}
+        </div>
+        <div class="card-label">High Likelihood</div>
+    </div>
+    <div class="summary-card revenue-card">
+        <div class="card-value text-red">
+            ${{ "%.0f"|format(matches|sum(attribute='estimated_revenue_low') or 0) }}–${{ "%.0f"|format(matches|sum(attribute='estimated_revenue_high') or 0) }}
+        </div>
+        <div class="card-label">Est. Revenue Lost (USD)</div>
+    </div>
+</div>
+
+{% if matches %}
+<section class="matches-list">
+    <h2>🔍 Detected Matches ({{ matches|length }})</h2>
+    
+    {% for match in matches %}
+    <div class="match-card likelihood-{{ match.infringement_likelihood }}">
+        <div class="match-header">
+            <span class="rank">#{{ loop.index }}</span>
+            <span class="confidence-badge">{{ "%.0f"|format(match.confidence * 100) }}% Confidence</span>
+            <span class="likelihood-tag likelihood-{{ match.infringement_likelihood }}">
+                {{ match.infringement_likelihood|upper }}
+            </span>
+            <span class="action-tag action-{{ match.recommended_action }}">
+                {{ match.recommended_action|replace('_', ' ')|upper }}
+            </span>
+        </div>
+        
+        <div class="match-body">
+            <div class="candidate-row">
+                {% if match.candidate_thumbnail %}
+                <img src="{{ match.candidate_thumbnail }}" alt="Thumbnail" class="candidate-thumb">
+                {% endif %}
+                <div class="candidate-info">
+                    <a href="{{ match.candidate_url }}" target="_blank" class="candidate-title">
+                        {{ match.candidate_title or 'Unknown Title' }}
+                    </a>
+                    <div class="candidate-meta">
+                        Channel: <strong>{{ match.candidate_channel or '?' }}</strong> · 
+                        Uploaded: {{ match.candidate_upload_date or '?' }} · 
+                        Views: <strong>{{ match.candidate_views|format_number if match.candidate_views else '?' }}</strong> · 
+                        Duration: {{ match.candidate_duration|format_timestamp if match.candidate_duration else '?' }}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="scores-section">
+                <div class="score-bar-group">
+                    <div class="score-row">
+                        <span class="score-label">🎵 Audio</span>
+                        <div class="score-track">
+                            <div class="score-fill" style="width: {{ (match.audio_score or 0) * 100 }}%"></div>
+                        </div>
+                        <span class="score-val">{{ "%.0f"|format((match.audio_score or 0) * 100) }}%</span>
+                    </div>
+                    <div class="score-row">
+                        <span class="score-label">🖼️ Visual</span>
+                        <div class="score-track">
+                            <div class="score-fill" style="width: {{ (match.visual_score or 0) * 100 }}%"></div>
+                        </div>
+                        <span class="score-val">{{ "%.0f"|format((match.visual_score or 0) * 100) }}%</span>
+                    </div>
+                    <div class="score-row">
+                        <span class="score-label">📝 Text</span>
+                        <div class="score-track">
+                            <div class="score-fill" style="width: {{ (match.text_score or 0) * 100 }}%"></div>
+                        </div>
+                        <span class="score-val">{{ "%.0f"|format((match.text_score or 0) * 100) }}%</span>
+                    </div>
+                </div>
+                
+                {% if match.audio_matched_duration_sec %}
+                <div class="match-detail">
+                    <strong>Audio Match:</strong> {{ "%.0f"|format(match.audio_matched_duration_sec) }}s matched
+                    {% if match.audio_offset_sec %} (offset: {{ match.audio_offset_sec|format_timestamp }}){% endif %}
+                </div>
+                {% endif %}
+                
+                {% if match.visual_matched_frames %}
+                <div class="match-detail">
+                    <strong>Visual Match:</strong> {{ match.visual_matched_frames }}/{{ match.visual_total_frames }} frames matched
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="revenue-section">
+                <strong>💰 Est. Revenue Captured:</strong>
+                ${{ "%.2f"|format(match.estimated_revenue_low or 0) }} – ${{ "%.2f"|format(match.estimated_revenue_high or 0) }} USD
+                <span class="revenue-detail">
+                    ({{ match.estimated_views|format_number if match.estimated_views else '?' }} views ×
+                    ${{ "%.2f"|format(match.estimated_cpm_low or 0) }}–${{ "%.2f"|format(match.estimated_cpm_high or 0) }} CPM)
+                </span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% else %}
+<section class="no-matches">
+    <h2>No matches found</h2>
+    <p>No potential reuploads were detected above the confidence threshold. This could mean:</p>
+    <ul>
+        <li>No one has reuploaded your content (great!)</li>
+        <li>Reuploads exist but weren't found by the search queries (try scanning again with different keywords)</li>
+        <li>Reuploads have been so heavily modified that detection failed</li>
+    </ul>
+</section>
+{% endif %}
+{% endblock %}

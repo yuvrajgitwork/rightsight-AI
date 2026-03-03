@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}RightSight AI — Scan{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Content Revenue Recovery</h1>
+    <p>Paste your YouTube video URL to find reuploads, estimate revenue leakage, and generate enforcement-ready reports.</p>
+</section>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<section class="scan-form-section">
+    <form action="/scan" method="POST" class="scan-form">
+        <div class="input-group">
+            <input type="text" name="youtube_url" 
+                   placeholder="Paste your YouTube video URL here (e.g., https://www.youtube.com/watch?v=...)" 
+                   required
+                   class="url-input"
+                   autocomplete="off">
+            <button type="submit" class="btn btn-primary">
+                🔍 Scan for Reuploads
+            </button>
+        </div>
+        <div class="form-hint">
+            Supports: youtube.com/watch, youtu.be, youtube.com/shorts links
+        </div>
+    </form>
+</section>
+
+{% if scans %}
+<section class="recent-scans">
+    <h2>Recent Scans</h2>
+    <div class="scans-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Video</th>
+                    <th>Status</th>
+                    <th>Candidates</th>
+                    <th>Matches</th>
+                    <th>Started</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in scans %}
+                <tr class="scan-row status-{{ scan.status }}">
+                    <td>#{{ scan.id }}</td>
+                    <td class="title-cell">
+                        <a href="{{ scan.video_url or '#' }}" target="_blank" title="{{ scan.video_title or 'Unknown' }}">
+                            {{ (scan.video_title or 'Unknown')[:50] }}{% if (scan.video_title or '')|length > 50 %}...{% endif %}
+                        </a>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ scan.status }}">
+                            {% if scan.status == 'complete' %}✅
+                            {% elif scan.status == 'error' %}❌
+                            {% elif scan.status in ['pending', 'ingesting', 'searching', 'matching'] %}⏳
+                            {% endif %}
+                            {{ scan.status|upper }}
+                        </span>
+                    </td>
+                    <td>{{ scan.candidate_count or 0 }}</td>
+                    <td>
+                        {% if scan.match_count and scan.match_count > 0 %}
+                            <strong class="match-count">{{ scan.match_count }}</strong>
+                        {% else %}
+                            0
+                        {% endif %}
+                    </td>
+                    <td>{{ scan.created_at[:16] if scan.created_at else '—' }}</td>
+                    <td>
+                        {% if scan.status == 'complete' %}
+                            <a href="/scan/{{ scan.id }}/results" class="btn btn-sm">Results</a>
+                            <a href="/scan/{{ scan.id }}/report" class="btn btn-sm btn-outline" target="_blank">Report</a>
+                        {% elif scan.status == 'error' %}
+                            <span class="error-hint" title="{{ scan.error_message or 'Unknown error' }}">⚠️ Error</span>
+                        {% else %}
+                            <a href="/scan/{{ scan.id }}" class="btn btn-sm">Progress</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section class="how-it-works">
+    <h2>How It Works</h2>
+    <div class="steps-grid">
+        <div class="step">
+            <div class="step-num">1</div>
+            <h3>Ingest</h3>
+            <p>Downloads your video's audio, video frames, and generates a transcript using Whisper AI.</p>
+        </div>
+        <div class="step">
+            <div class="step-num">2</div>
+            <h3>Fingerprint</h3>
+            <p>Creates audio fingerprints (Chromaprint), visual hashes (pHash), and text embeddings for matching.</p>
+        </div>
+        <div class="step">
+            <div class="step-num">3</div>
+            <h3>Search</h3>
+            <p>Queries YouTube with smart keyword/entity combinations to find potential reuploads and clips.</p>
+        </div>
+        <div class="step">
+            <div class="step-num">4</div>
+            <h3>Match</h3>
+            <p>Compares fingerprints across audio, visual, and text signals with partial-match support.</p>
+        </div>
+        <div class="step">
+            <div class="step-num">5</div>
+            <h3>Score</h3>
+            <p>Fuses multi-signal evidence into a confidence score and infringement likelihood rating.</p>
+        </div>
+        <div class="step">
+            <div class="step-num">6</div>
+            <h3>Report</h3>
+            <p>Generates an actionable report with revenue estimates and DMCA-style draft text.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

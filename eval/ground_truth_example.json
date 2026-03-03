@@ -1,0 +1,10 @@
+{
+    "source_video_id": "YOUR_VIDEO_ID_HERE",
+    "known_reuploads": [
+        {"video_id": "REUPLOAD_ID_1", "type": "full_reupload"},
+        {"video_id": "REUPLOAD_ID_2", "type": "clip"}
+    ],
+    "known_not_infringing": [
+        {"video_id": "CLEAN_VIDEO_ID", "reason": "different_content"}
+    ]
+}

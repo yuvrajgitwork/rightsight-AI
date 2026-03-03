@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Scan #{{ scan.id }} — RightSight AI{% endblock %}
+
+{% block content %}
+<section class="scan-progress-section">
+    <h1>Scan #{{ scan.id }} — In Progress</h1>
+    
+    {% if source_video %}
+    <div class="source-info-card">
+        <h3>📹 Source Video</h3>
+        <p><strong>{{ source_video.title or 'Loading...' }}</strong></p>
+        <p class="meta">
+            {% if source_video.channel_name %}Channel: {{ source_video.channel_name }} · {% endif %}
+            <a href="{{ source_video.url }}" target="_blank">Open on YouTube →</a>
+        </p>
+    </div>
+    {% endif %}
+    
+    <div class="progress-container">
+        <div class="progress-bar-wrapper">
+            <div class="progress-bar" id="progressBar" style="width: {{ scan.progress_pct or 0 }}%"></div>
+        </div>
+        <div class="progress-info">
+            <span class="progress-pct" id="progressPct">{{ scan.progress_pct or 0 }}%</span>
+            <span class="progress-msg" id="progressMsg">{{ scan.progress_msg or 'Starting...' }}</span>
+        </div>
+    </div>
+    
+    <div class="scan-stats" id="scanStats">
+        <div class="stat">
+            <div class="stat-value" id="candidateCount">{{ scan.candidate_count or 0 }}</div>
+            <div class="stat-label">Candidates Found</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="matchCount">{{ scan.match_count or 0 }}</div>
+            <div class="stat-label">Matches So Far</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value status-{{ scan.status }}" id="statusText">{{ scan.status|upper }}</div>
+            <div class="stat-label">Status</div>
+        </div>
+    </div>
+    
+    {% if scan.status == 'error' %}
+    <div class="alert alert-error">
+        <strong>Scan Error:</strong> {{ scan.error_message or 'An unknown error occurred.' }}
+    </div>
+    {% endif %}
+    
+    <div class="scan-log" id="scanLog">
+        <p>Monitoring scan progress... This page auto-refreshes.</p>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const scanId = {{ scan.id }};
+    let pollInterval;
+    
+    function pollProgress() {
+        fetch(`/scan/${scanId}/progress`)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('progressBar').style.width = data.progress_pct + '%';
+                document.getElementById('progressPct').textContent = data.progress_pct + '%';
+                document.getElementById('progressMsg').textContent = data.progress_msg || '';
+                document.getElementById('candidateCount').textContent = data.candidate_count || 0;
+                document.getElementById('matchCount').textContent = data.match_count || 0;
+                document.getElementById('statusText').textContent = data.status.toUpperCase();
+                
+                if (data.status === 'complete') {
+                    clearInterval(pollInterval);
+                    window.location.href = `/scan/${scanId}/results`;
+                } else if (data.status === 'error') {
+                    clearInterval(pollInterval);
+                    document.getElementById('scanLog').innerHTML = 
+                        '<div class="alert alert-error">Scan failed: ' + (data.error_message || 'Unknown error') + '</div>';
+                }
+            })
+            .catch(err => console.error('Poll error:', err));
+    }
+    
+    pollInterval = setInterval(pollProgress, 3000);
+    pollProgress();
+</script>
+{% endblock %}
